@@ -4,7 +4,14 @@ import librosa
 import numpy as np
 import pickle
 import os
+
+# Add FFmpeg to PATH
+ffmpeg_bin = r"C:\Users\piyus\AppData\Local\Microsoft\WinGet\Packages\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe\ffmpeg-8.1-full_build\bin"
+os.environ['PATH'] = ffmpeg_bin + os.pathsep + os.environ.get('PATH', '')
+
 from pydub import AudioSegment
+import pydub.utils
+
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.preprocessing import StandardScaler
 
