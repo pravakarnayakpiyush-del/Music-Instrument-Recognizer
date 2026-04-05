@@ -4,6 +4,7 @@ import librosa
 import numpy as np
 import pickle
 import os
+from werkzeug.utils import secure_filename
 
 # Add FFmpeg to PATH
 ffmpeg_bin = r"C:\Users\piyus\AppData\Local\Microsoft\WinGet\Packages\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe\ffmpeg-8.1-full_build\bin"
@@ -40,9 +41,24 @@ BEST_K_VALUE = 7
 # =========================================================
 def extract_features(file_path):
     try:
-        y, sr = librosa.load(file_path, sr=22050, duration=30)
+        audio = AudioSegment.from_wav(file_path)
+        audio = audio.set_channels(1).set_frame_rate(22050)
 
-        num_samples = 1000
+        samples = np.array(audio.get_array_of_samples(), dtype=np.float32)
+        if audio.sample_width == 2:
+            samples /= 32768.0
+        elif audio.sample_width == 4:
+            samples /= 2147483648.0
+        else:
+            samples /= float(2 ** (8 * audio.sample_width - 1))
+
+        if samples.size == 0:
+            raise ValueError("Audio file contains no samples")
+
+        y = samples
+        sr = audio.frame_rate
+
+        num_samples = min(1000, len(y))
         time = np.linspace(0, len(y) / sr, num=num_samples)
         amplitude = y[::max(1, len(y) // num_samples)][:num_samples]
 
@@ -122,7 +138,8 @@ def analyze_audio():
     if file.filename == '':
         return jsonify({'error': 'Empty filename'}), 400
 
-    raw_path = os.path.join(UPLOAD_FOLDER, file.filename)
+    filename = secure_filename(file.filename)
+    raw_path = os.path.join(UPLOAD_FOLDER, filename)
     wav_path = os.path.join(UPLOAD_FOLDER, 'temp.wav')
 
     file.save(raw_path)
@@ -160,8 +177,8 @@ def analyze_audio():
             'time': time_data,
             'amplitude': amp_data
         },
-        'feature_vector': features.tolist(),
-        'compared_vector': reference_database[instrument]['average_vector'].tolist(),
+        'feature_vector': np.asarray(features).tolist(),
+        'compared_vector': np.asarray(reference_database[instrument]['average_vector']).tolist(),
         'knn_probabilities': probability_table
     }
 
